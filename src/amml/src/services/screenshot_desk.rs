@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 
 use amm_core::structs::event::ModEvent;
 use amml_api::ShotId;
+use headless_input_api::port::PortError;
 use headless_input_core::structs::{ScreenshotRequest, ScreenshotSlot};
-use headless_input_mcp::port::PortError;
 
 use crate::traits::ScreenshotPort;
 

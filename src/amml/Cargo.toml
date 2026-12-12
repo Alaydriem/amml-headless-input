@@ -12,13 +12,9 @@ autotests = false
 name = "alaydriem_headless_input"
 crate-type = ["cdylib", "rlib"]
 
-[features]
-# Test builds only (the in-game proof script): a pairing request is allowed without the pairing switch.
-ingame-proof = []
-
 [dependencies]
 headless-input-core.workspace = true
-headless-input-mcp.workspace = true
+headless-input-api.workspace = true
 amml-api.workspace = true
 amm-client.workspace = true
 amm-core.workspace = true
@@ -27,9 +23,9 @@ hcl-rs.workspace = true
 serde.workspace = true
 image = { version = "=0.25.6", default-features = false, features = ["png"] }
 thiserror = "2"
-tokio = { version = "=1.53.1", features = ["rt-multi-thread", "net", "time"] }
 
 [dev-dependencies]
+amm-abi.workspace = true
 amml-api = { workspace = true, features = ["test"] }
 amm-client = { workspace = true, features = ["test-support"] }
 amm-core.workspace = true

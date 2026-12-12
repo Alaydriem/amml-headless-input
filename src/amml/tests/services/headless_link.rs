@@ -13,16 +13,16 @@ fn link(screenshots: bool) -> (FakeGame, HeadlessLink) {
 
 #[test]
 fn a_connected_link_reloads_a_changed_setting() {
-    FakeTable::set_config("mcp {\n  enabled = false\n}\n");
+    FakeTable::set_config("run {\n  watchdog = \"1s\"\n}\n");
     let (_game, mut link) = link(true);
     assert!(link.is_connected());
     link.reload();
-    assert!(!link.config().mcp_enabled);
+    assert_eq!(link.config().watchdog_ticks, 20);
 
-    FakeTable::set_config("mcp {\n  enabled = true\n}\n");
+    FakeTable::set_config("run {\n  watchdog = \"2s\"\n}\n");
     link.reload();
 
-    assert!(link.config().mcp_enabled);
+    assert_eq!(link.config().watchdog_ticks, 40);
 }
 
 #[test]

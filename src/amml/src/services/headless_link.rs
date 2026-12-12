@@ -25,8 +25,6 @@ pub struct HeadlessLink {
 
 impl HeadlessLink {
     pub const MAX_EVENTS_PER_FRAME: usize = 64;
-    // the setting that allows the MCP pairing request that waits
-    pub const PAIRING_SETTING: &'static str = "mcp.allow_pairing";
     // the holder named when the manager denies the lease and does not say who holds it
     pub const UNKNOWN_HOLDER: &'static str = "another mod";
 
@@ -60,13 +58,6 @@ impl HeadlessLink {
         self.events.clear();
         self.events.extend(self.link.events().take(Self::MAX_EVENTS_PER_FRAME));
         &self.events
-    }
-
-    // sets mcp.allow_pairing back to false; the manager sends the mod no event for its own write
-    pub fn clear_pairing_switch(&self) {
-        if let Err(error) = self.link.set_setting(Self::PAIRING_SETTING, &hcl::Value::Bool(false)) {
-            curia::warn!("the pairing switch could not be turned off", { error: error.to_string() });
-        }
     }
 
     fn read_settings(&self) -> HeadlessConfig {

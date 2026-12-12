@@ -1,12 +1,12 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
+use headless_input_api::port::PortError;
 use headless_input_core::player::{InputFrame, PlayerView, ScreenKind};
 use headless_input_core::run::{
     Command, CommandQueue, EndReason, JoinAnswer, LiveAction, RunDefaults, RunId, RunResult, RunStatus, RunSupervisor,
 };
 use headless_input_core::structs::{JoinRequest, SystemClock};
-use headless_input_mcp::port::PortError;
 
 use crate::command::{CommandClient, CommandService};
 use crate::join::{JoinClient, JoinService};

@@ -9,8 +9,8 @@ use alaydriem_headless_input::services::ScreenshotDesk;
 use alaydriem_headless_input::traits::ScreenshotPort;
 use amm_core::structs::event::ModEvent;
 use amml_api::ShotId;
+use headless_input_api::port::PortError;
 use headless_input_core::structs::{ScreenshotLayer, ScreenshotRequest};
-use headless_input_mcp::port::PortError;
 
 // a loader stand-in: records each request, answers it with the set sequence or refuses it
 struct FakeShots {

@@ -1,5 +1,5 @@
+use headless_input_api::port::PortError;
 use headless_input_core::run::RunId;
-use headless_input_mcp::port::PortError;
 
 // where the answer to one queued command stands
 #[derive(Debug, Clone, PartialEq)]

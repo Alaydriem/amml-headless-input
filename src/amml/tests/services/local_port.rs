@@ -6,10 +6,10 @@ use amm_client::test_support::{FakeConnection, FakeTable};
 use amm_core::structs::event::ModEvent;
 use amml_api::ShotId;
 use amml_api::testing::FakeGame;
+use headless_input_api::port::{HeadlessPort, PortError};
 use headless_input_core::control::Ticks;
 use headless_input_core::run::{LiveAction, RunDefaults, RunState};
 use headless_input_core::structs::{ScreenshotLayer, ScreenshotRequest, ScreenshotRetention};
-use headless_input_mcp::port::{HeadlessPort, PortError};
 
 use crate::support::{RunHarness, RuntimeDirs};
 

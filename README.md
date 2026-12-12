@@ -12,7 +12,7 @@
 
 </div>
 
-Drives the local player in Minecraft Bedrock with injected input. The input comes from an MCP client, one call at a time, or from an HCL control file that plays tick by tick. While a run is active, the mod manager blocks your keyboard and mouse. Real input comes back when the run ends.
+Drives the local player in Minecraft Bedrock with injected input. The input comes from tool calls, one at a time, or from an HCL control file that plays tick by tick. While a run is active, the mod manager blocks your keyboard and mouse. Real input comes back when the run ends.
 
 Client-side only.
 
@@ -21,9 +21,9 @@ Client-side only.
 - Move, jump, sneak, sprint, turn, look at, attack, use, choose a hotbar slot and scroll
 - Press any other key by name, such as `E` for the inventory or `Esc` to close a screen
 - Walk to a point, walk into a portal, join a server, open a local world and leave a world
-- Take a screenshot of the game and return it to the MCP client
+- Take a screenshot of the game and return it to the caller
 - Control files with steps, repeats and timeouts, counted in game ticks
-- One MCP server for every game instance on the computer
+- The tools are on the AMML hub, which serves every game instance on the computer
 - The run stops when you open the mod manager panel or the game stops ticking. A control-file run also stops when a screen opens during a step that moves the player or acts on the world (`move`, `jump`, `sneak`, `sprint`, `turn`, `look_at`, `attack`, `use`, `walk_to`, `walk_until_dimension`). A live session keeps running while a screen is open
 
 ## Installation
@@ -36,46 +36,36 @@ Settings are in the mod manager panel and saved to `mods/amml/@alaydriem/headles
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `mcp.enabled` | `false` | Serves MCP from this instance |
-| `mcp.allow_pairing` | `false` | Allows the MCP pairing request that waits. The mod turns it off again after each answer |
-| `mcp.port` | `28250` | The MCP hub port (1024–65535) |
 | `run.goal_timeout` | `"30s"` | The longest a goal step may run: `10s`, `30s`, `60s` or `120s` |
 | `run.watchdog` | `"5s"` | The longest a run may go without a game tick: `2s`, `5s`, `10s` or `30s` |
 | `live.idle` | `"30s"` | A live session ends after this long without a command: `10s`, `30s`, `60s` or `300s` |
 | `files.folder` | `""` | The control-file folder. Empty is the mod data folder. To use another folder, set it in `config.hcl` |
 
-## Connecting an MCP client
+## Using the tools
 
-Turn on `mcp.enabled` first. A client must then pair once, and you approve the pairing in the game.
+The tools are on the AMML hub at `http://127.0.0.1:28250/mcp`. The hub comes with Alaydriem's Mod Manager. Each tool is named `headless_<tool>`, for example `headless_status`. See the "Agents and the local API" section of the [mod manager README](https://github.com/alaydriem/amml-modmanager#agents-and-the-local-api) for how to connect a client.
 
-1. Send `POST http://127.0.0.1:28250/pair` (use your `mcp.port`) with the body `{"client":"<name>"}`. The name is 1 to 64 characters. The call waits for your answer.
-2. In the game, open the mod manager panel and turn on "Allow MCP pairing" in the Headless Input settings. You have 60 seconds. If you do not turn it on, the request is denied.
-3. The reply is `{"token":"..."}`. Send the token with every call to `http://127.0.0.1:28250/mcp` as the header `Authorization: Bearer <token>`.
+With more than one game instance, pick one with the `instance` argument of the hub, or use `"*"` for all instances. `list_instances` on the hub lists them.
 
-`/pair` can also answer `403` (denied or no answer), `409` (another request waits) or `400` (bad body).
-
-The token is saved in `%LOCALAPPDATA%\amml\mod-data\@alaydriem\headless-input\mcp.tokens.json`. All instances for your Windows user share it. On the first start after an update, a token file in the old folder `%LOCALAPPDATA%\amml\headless-input\` is copied there once, so clients you paired before keep working. If the loader is too old to give the shared folder, the file stays in the data folder of the instance, and the instances do not share it.
-
-### MCP tools
+### Tools
 
 | Tool | Does |
 | --- | --- |
-| `instances` | Lists the instances, the hub, and the state and features of each |
 | `run_control_file` | Runs a control file, from a path or from text. Returns at once with a run id |
 | `stop` | Ends the run or live session |
-| `status` | Run state, step, ticks, last result, position, yaw, pitch, dimension and screen (`in_world`, `title`, `loading`, or the game's screen name, such as `inventory_screen`) |
+| `status` | Run state, step, ticks, last result, position, yaw, pitch, dimension, screen (`in_world`, `title`, `loading`, or the game's screen name, such as `inventory_screen`) and the features of the game build |
 | `move`, `jump`, `sneak`, `sprint` | Hold input |
 | `turn`, `look_at` | Rotate the player |
 | `attack`, `use` | Click or hold a mouse button |
 | `hotbar`, `scroll` | Choose a slot, turn the wheel |
-| `press` | Taps one key by name. Arguments: `key` (`E`, `Esc`, `F5`, `Enter`, `VK_0x01` to `VK_0xFF`), `instance` (optional). `Esc` with no screen open opens the pause menu |
+| `press` | Taps one key by name. Arguments: `key` (`E`, `Esc`, `F5`, `Enter`, `VK_0x01` to `VK_0xFF`). `Esc` with no screen open opens the pause menu |
 | `join_server`, `leave_world` | Join by address, return to the main menu |
-| `join_world` | Opens a local world. Arguments: `world` (a folder id or a name), `timeout` (optional), `instance` (optional). It leaves the current world first |
-| `list_worlds` | Lists the local worlds of the instance, in the order `join_world` searches them. Argument: `instance` (optional) |
-| `screenshot` | Returns an image of the game, and a text block with the file path and sizes. Arguments: `layers`, `max_width`, `instance` (optional). See below |
+| `join_world` | Opens a local world. Arguments: `world` (a folder id or a name), `timeout` (optional). It leaves the current world first |
+| `list_worlds` | Lists the local worlds of the instance, in the order `join_world` searches them. No arguments |
+| `screenshot` | Returns an image of the game, and a text block with the file path and sizes. Arguments: `layers`, `max_width`. See below |
 | `release` | Ends the live session and gives input back |
 
-To wait for a run to end, poll `status`.
+The tool names in the table have the prefix `headless_` on the hub. To wait for a run to end, poll `headless_status`.
 
 ### Local worlds
 
@@ -85,7 +75,7 @@ The mod reads the worlds from the data folder that the game uses. That is `data_
 
 The mod reads the worlds from disk each time. Copy template worlds before you start the game. A world that you copy in later shows in `list_worlds`, but the game may refuse to open it, because the game built its world list at start.
 
-`join_world` needs the game entries `LocalWorldStarter.startLocalWorld` and `WorldSystem.mLocalWorldStarter`. They come with an AMML release that has the new recipes. On a loader without them, `instances` reports `join_world: false` and the step is refused.
+`join_world` needs the game entries `LocalWorldStarter.startLocalWorld` and `WorldSystem.mLocalWorldStarter`. They come with an AMML release that has the new recipes. On a loader without them, the step is refused.
 
 The game answers a world join at once with a result code. Code 3 means the game is not ready yet, and the mod asks again on a later frame. Any other code that is not a success fails the step with the reason.
 
@@ -102,17 +92,9 @@ The reply holds the image and a text block. The files go to the `screenshots` fo
 
 A live session (the direct tools) ends on `release`, on `stop`, or after `live.idle` with no command.
 
-### Several game instances
-
-Each instance with `mcp.enabled` on tries to bind `127.0.0.1:28250`. The one that gets the port is the hub and serves MCP. The others register with the hub. If the hub game closes, another instance becomes the hub and your MCP connection keeps working.
-
-An instance is named by its AMML instance folder. If you start two games from one folder, the second is named `<folder>-<process id>`.
-
-Every tool takes an optional `instance`. With one instance you can leave it out. With more than one, a missing `instance` is an error that lists them. `run_control_file`, `stop` and `release` also accept `"*"` for all instances, and give one result per instance.
-
 ## Control files
 
-A control file is HCL. A relative path is resolved against the `files.folder` of the hub, even when `instance` names another instance.
+A control file is HCL. A relative path is resolved against the `files.folder` of the game instance that runs the file.
 
 ```hcl
 name = "example"

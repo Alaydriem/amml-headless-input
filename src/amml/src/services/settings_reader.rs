@@ -5,18 +5,9 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct RawSettings {
-    mcp: RawMcp,
     run: RawRun,
     live: RawLive,
     files: RawFiles,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-struct RawMcp {
-    enabled: Option<bool>,
-    port: Option<i64>,
-    allow_pairing: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -57,9 +48,6 @@ impl SettingsReader {
     pub fn convert(raw: &RawSettings) -> HeadlessConfig {
         let defaults = HeadlessConfig::default();
         HeadlessConfig {
-            mcp_enabled: raw.mcp.enabled.unwrap_or(defaults.mcp_enabled),
-            mcp_port: raw.mcp.port.and_then(|port| u16::try_from(port).ok()).unwrap_or(defaults.mcp_port),
-            mcp_allow_pairing: raw.mcp.allow_pairing.unwrap_or(defaults.mcp_allow_pairing),
             goal_timeout_ticks: Self::ticks(raw.run.goal_timeout.as_deref(), defaults.goal_timeout_ticks),
             watchdog_ticks: Self::ticks(raw.run.watchdog.as_deref(), defaults.watchdog_ticks),
             live_idle_ticks: Self::ticks(raw.live.idle.as_deref(), defaults.live_idle_ticks),

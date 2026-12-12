@@ -138,11 +138,11 @@ uses {
 
 listing {
   title   = "Headless Input"
-  summary = "Drives the local player with injected input, from live MCP calls or a control file."
+  summary = "Drives the local player with injected input, from live calls through the AMML hub or a control file."
   authors = ["Charles R. Portwood II"]
   license = "BSD-3-Clause"
   source  = "https://github.com/alaydriem/amml-headless-input"
   homepage = "https://github.com/alaydriem/amml-headless-input"
-  tags    = ["input", "automation", "mcp", "client"]
+  tags    = ["input", "automation", "agents", "client"]
   icon    = "icon.png"
 }

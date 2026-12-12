@@ -1,8 +1,8 @@
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use headless_input_api::port::PortError;
 use headless_input_core::run::RunId;
-use headless_input_mcp::port::PortError;
 
 use crate::types::ReplyState;
 

@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use alaydriem_headless_input::services::ScreenshotImage;
+use headless_input_api::port::PortError;
 use headless_input_core::structs::{ScreenshotLayer, ScreenshotRequest};
-use headless_input_mcp::port::PortError;
 
 struct Png;
 

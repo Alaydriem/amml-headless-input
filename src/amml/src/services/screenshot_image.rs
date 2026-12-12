@@ -1,8 +1,8 @@
 use std::io::Cursor;
 use std::path::Path;
 
+use headless_input_api::port::PortError;
 use headless_input_core::structs::{ScreenshotRequest, ScreenshotShot};
-use headless_input_mcp::port::PortError;
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat};
 

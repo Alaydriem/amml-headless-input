@@ -8,7 +8,6 @@ use amml_api::Dirs;
 pub struct RuntimeFolders {
     pub config_dir: PathBuf,
     pub data_dir: PathBuf,
-    pub shared_data_dir: Option<PathBuf>,
     pub instance_dir: Option<PathBuf>,
     pub game_data_dir: Option<PathBuf>,
 }
@@ -19,7 +18,6 @@ impl RuntimeFolders {
         Self {
             config_dir: dirs.config_dir().unwrap_or_default(),
             data_dir: dirs.data_dir().unwrap_or_default(),
-            shared_data_dir: dirs.shared_data_dir(),
             instance_dir: dirs.instance_dir(),
             game_data_dir: dirs.game_data_dir(),
         }

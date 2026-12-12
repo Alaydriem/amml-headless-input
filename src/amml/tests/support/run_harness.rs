@@ -4,11 +4,11 @@ use std::time::{Duration, Instant};
 
 use alaydriem_headless_input::services::{HeadlessRuntime, LocalPort};
 use alaydriem_headless_input::types::FrameView;
+use headless_input_api::port::{HeadlessPort, PortError};
 use headless_input_core::control::{ControlFile, ControlLoader};
 use headless_input_core::player::{PlayerView, ScreenKind};
 use headless_input_core::run::{RunDefaults, RunId};
 use headless_input_core::structs::Capabilities;
-use headless_input_mcp::port::{HeadlessPort, PortError};
 
 use super::fake_command_client::FakeCommandClient;
 use super::fake_join_client::FakeJoinClient;

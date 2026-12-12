@@ -11,34 +11,6 @@ claim "Input" {
   full_block = true
 }
 
-section "mcp" {
-  title = "MCP"
-
-  field "mcp.enabled" {
-    label   = "Serve MCP"
-    help    = "Lets Claude Code drive the player through the MCP hub"
-    kind    = "bool"
-    default = false
-    apply   = "Live"
-  }
-
-  field "mcp.allow_pairing" {
-    label   = "Allow MCP pairing"
-    help    = "Turn this on while Claude Code asks to pair. The mod turns it off again after the answer"
-    kind    = "bool"
-    default = false
-    apply   = "Live"
-  }
-
-  field "mcp.port" {
-    label   = "Hub port"
-    help    = "The port of the MCP hub. The first instance to bind it serves every instance"
-    kind    = { int = { min = 1024, max = 65535, step = 1 } }
-    default = 28250
-    apply   = "Live"
-  }
-}
-
 section "run" {
   title = "Runs"
 

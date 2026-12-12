@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use alaydriem_headless_input::services::{CommandInbox, CommandReply};
+use headless_input_api::port::PortError;
 use headless_input_core::run::{Command, CommandQueue};
-use headless_input_mcp::port::PortError;
 
 #[test]
 fn a_full_inbox_is_busy_and_keeps_its_commands() {

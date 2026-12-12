@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use headless_input_api::port::PortError;
 use headless_input_core::run::{Command, CommandQueue};
-use headless_input_mcp::port::PortError;
 
 use crate::services::CommandReply;
 

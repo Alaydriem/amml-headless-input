@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["src/core", "src/mcp", "src/amml"]
+members = ["src/core", "src/api", "src/amml"]
 
 [workspace.package]
 version = "26.63.8"
@@ -11,16 +11,16 @@ license = "BSD-3-Clause"
 publish = false
 
 [workspace.dependencies]
-# AMML and the mod manager at release tag 26.63.8
-amm-client = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.63.8", default-features = false }
-amm-core = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.63.8" }
-amml-api = { git = "https://github.com/Alaydriem/amml.git", tag = "26.63.8" }
+# The mod manager SDK from the local checkout, AMML at release tag 26.70.1
+amm-client = { path = "../modmanager/crates/amm-client", default-features = false }
+amm-abi = { path = "../modmanager/crates/amm-abi" }
+amm-core = { path = "../modmanager/crates/amm-core" }
+amml-api = { git = "https://github.com/Alaydriem/amml.git", tag = "26.70.1" }
 curia = "=0.2.2"
 hcl-rs = "=0.19.8"
 serde = { version = "1.0.229", features = ["derive"] }
-socket2 = "=0.6.5"
 headless-input-core = { path = "src/core" }
-headless-input-mcp = { path = "src/mcp" }
+headless-input-api = { path = "src/api" }
 
 [workspace.lints.clippy]
 unwrap_used = "deny"

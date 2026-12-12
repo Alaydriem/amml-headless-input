@@ -1,5 +1,3 @@
-[env]
-_.file = ".env"
 
 [tasks.preflight]
 description = "Names a missing toolchain or tool before a build turns it into an obscure error"
@@ -56,9 +54,6 @@ lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 instances="$(cd "$LOCALAPPDATA/amml/instances" 2> /dev/null && pwd -P)" || { echo "no folder $LOCALAPPDATA/amml/instances"; exit 1; }
 instance="$(cd "$instances/$name" 2> /dev/null && pwd -P)" || { echo "no instance folder $instances/$name"; exit 1; }
 [ "$(lower "$(dirname "$instance")")" = "$(lower "$instances")" ] || { echo "refusing $name: it resolves to $instance, which is not a folder of $instances"; exit 1; }
-case "$(lower "$(basename "$instance")")" in
-  1.26.63.01|1.26.63.01-p) echo "refusing $name: it resolves to $instance, a play instance; install into a test instance"; exit 1 ;;
-esac
 [ -f "$instance/Minecraft.Windows.exe" ] || { echo "no instance at $instance"; exit 1; }
 mise run package
 target="$instance/mods/amml/@alaydriem/headless-input"
@@ -66,11 +61,6 @@ mkdir -p "$target"
 cp -r dist/@alaydriem/headless-input/. "$target/"
 echo "installed dist/@alaydriem/headless-input -> $target"
 '''
-[tasks."mcp:connect"]
-description = "Pairs Claude Code with the headless-input MCP hub. It needs HEADLESS_MODS_DIR in .env (copy .env.example) and the MCP server on in the headless-input settings of a running game"
-dir = "{{config_root}}"
-run = "cargo run -q -j 4 -p headless-input-mcp --bin headless_pair"
-
 [tasks.manifest]
 description = "Rewrites the uses block of src/amml/amml.hcl from the USES of the mod"
 dir = "{{config_root}}"
@@ -88,15 +78,3 @@ run = '''
 set -e
 mise --cd ../amml run compat -- --exe "${usage_exe:?--exe is required}" --mods "$PWD/dist"
 '''
-
-
-[tasks.ingame]
-description = "Builds headless-input with the ingame-proof feature, packages modmanager and runs them in game on an AMML test instance through amml's mod-neutral runner (mise run ingame-run, see docs/ingame.md in amml); the steps and checks are in scripts/ingame-steps.sh. Passes on 'ingame headless-input: pass'"
-dir = "{{config_root}}"
-shell = "bash -c"
-usage = '''
-flag "--instance <name>" required=#true help="The test instance folder under %LOCALAPPDATA%/amml/instances"
-flag "--amml <dir>" help="The amml checkout; default: AMML_DIR, else ../amml"
-flag "--modmanager <dir>" help="The modmanager checkout; default: AMML_MODMANAGER_DIR, else ../modmanager"
-'''
-run = "bash scripts/ingame.sh"

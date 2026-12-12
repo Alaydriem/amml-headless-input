@@ -1,21 +1,21 @@
-use std::path::PathBuf;
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use alaydriem_headless_input::services::{HeadlessDescriptor, HeadlessLink, HeadlessRuntime};
-use alaydriem_headless_input::types::{FrameView, LinkState, RuntimeFolders};
-use amm_client::test_support::{FakeConnection, FakeTable};
+use alaydriem_headless_input::types::{FrameView, LinkState};
+use amm_client::hub::AmmHubTable;
+use amm_client::test_support::{FakeConnection, FakeHubTable, FakeTable};
 use amm_core::structs::event::{ModEvent, ReleaseReason};
 use amml_api::MoveIntent;
+use amml_api::Provided;
 use amml_api::testing::FakeGame;
+use headless_input_api::port::{HeadlessPort, PortError};
 use headless_input_core::run::{EndReason, RunId, RunState};
 use headless_input_core::structs::Capabilities;
-use headless_input_mcp::port::{HeadlessPort, PortError};
 
 use crate::support::fake_command_client::FakeCommandClient;
 use crate::support::fake_join_client::FakeJoinClient;
 use crate::support::fake_manager::{Call, FakeManager};
-use crate::support::{RunHarness, RuntimeDirs};
+use crate::support::{OrderedHubTable, RunHarness, RuntimeDirs};
 
 fn runtime() -> HeadlessRuntime {
     HeadlessRuntime::new(RuntimeDirs::folders())
@@ -116,17 +116,17 @@ const STILL: &str = "move none";
 
 #[test]
 fn the_saved_settings_are_read_on_attach_and_again_on_change() {
-    FakeTable::set_config("mcp {\n  port = 29001\n}\n");
+    FakeTable::set_config("run {\n  watchdog = \"1s\"\n}\n");
     let runtime = runtime();
     let _game = attach(&runtime);
     assert_eq!(runtime.link_state(), LinkState::Attached);
-    assert_eq!(runtime.config().mcp_port, 29001);
+    assert_eq!(runtime.config().watchdog_ticks, 20);
 
-    FakeTable::set_config("mcp {\n  port = 29002\n}\n");
+    FakeTable::set_config("run {\n  watchdog = \"2s\"\n}\n");
     FakeTable::push_event(ModEvent::SettingsChanged { paths: 1 });
     runtime.follow_link();
 
-    assert_eq!(runtime.config().mcp_port, 29002);
+    assert_eq!(runtime.config().watchdog_ticks, 40);
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn no_manager_link_leaves_the_defaults() {
     runtime.follow_link();
 
     assert_eq!(runtime.link_state(), LinkState::Off);
-    assert_eq!(runtime.config().mcp_port, 28250);
+    assert_eq!(runtime.config().watchdog_ticks, 100);
 }
 
 #[test]
@@ -251,36 +251,18 @@ fn a_refused_send_aborts_the_run_and_still_ends_the_lease() {
 }
 
 #[test]
-fn disable_releases_input_before_stopping_the_hub() {
+fn disable_releases_input_before_the_after_step() {
     let harness = RunHarness::new();
     harness.start(RunHarness::file(RunHarness::WALK)).unwrap();
     harness.tick();
     harness.manager.clear();
 
-    harness.runtime.release_then(Some(&harness.manager), || harness.manager.mark("hub stopped"));
+    harness.runtime.release_then(Some(&harness.manager), || harness.manager.mark("after"));
 
-    assert_eq!(harness.manager.calls(), vec![forward(false), Call::Release, Call::Mark("hub stopped")]);
+    assert_eq!(harness.manager.calls(), vec![forward(false), Call::Release, Call::Mark("after")]);
     let status = harness.port().status();
     let reason = status.last.map(|last| last.reason.clone());
     assert!(matches!(reason, Some(EndReason::Aborted { ref why }) if why == "the mod was disabled"), "{reason:?}");
-}
-
-#[test]
-fn instance_id_is_the_instance_folder_name() {
-    assert_eq!(HeadlessRuntime::instance_id(&RuntimeDirs::folders()).as_str(), RuntimeDirs::INSTANCE);
-
-    let loose = RuntimeFolders { instance_dir: None, ..RuntimeDirs::folders() };
-    let fallback = HeadlessRuntime::instance_id(&loose);
-    assert!(fallback.as_str().starts_with("instance-"), "{fallback}");
-}
-
-#[test]
-fn the_token_file_lives_in_the_shared_data_folder_or_in_the_instance_without_one() {
-    let shared = HeadlessRuntime::new(RuntimeDirs::folders());
-    assert_eq!(shared.token_folder(), PathBuf::from(RuntimeDirs::SHARED_DATA_DIR));
-
-    let old_loader = HeadlessRuntime::new(RuntimeFolders { shared_data_dir: None, ..RuntimeDirs::folders() });
-    assert_eq!(old_loader.token_folder(), PathBuf::from(RuntimeDirs::DATA_DIR));
 }
 
 #[test]
@@ -301,14 +283,11 @@ fn disable_answers_a_queued_command_at_once_and_it_never_runs() {
 }
 
 #[test]
-fn disable_denies_pairing_at_once_until_the_next_enable() {
+fn disable_refuses_port_calls_at_once_until_the_next_enable() {
     let harness = RunHarness::new();
     harness.runtime.detach();
     let port = harness.port();
-    let started = Instant::now();
 
-    assert!(!port.approve_pairing("claude-code"));
-    assert!(started.elapsed() < Duration::from_secs(1));
     let refused = port.stop();
     assert!(matches!(refused, Err(PortError::Refused(_))), "{refused:?}");
 
@@ -419,115 +398,15 @@ fn fake_keys_released_drops_the_record_and_a_world_exit_on_that_frame_aborts() {
     assert!(matches!(reason, Some(EndReason::Aborted { ref why }) if why == "the world was left"), "{reason:?}");
 }
 
-const ALLOW_ON: &str = "mcp {
-  allow_pairing = true
-}
-";
-
-// asks for a pairing on another thread, as the hub does, and returns once the question waits
-fn ask_pairing(runtime: &HeadlessRuntime) -> JoinHandle<bool> {
-    let port = runtime.local_port(RunHarness::WAIT);
-    let asking = std::thread::spawn(move || port.approve_pairing("claude-code"));
-    let deadline = Instant::now() + RunHarness::WAIT;
-    while !runtime.pairing_waiting() {
-        assert!(Instant::now() < deadline, "the question did not wait");
-        std::thread::sleep(Duration::from_millis(1));
-    }
-    asking
-}
-
-fn turn_pairing_on(linked: &Linked) {
-    FakeTable::set_config(ALLOW_ON);
-    FakeTable::push_event(ModEvent::SettingsChanged { paths: 1 });
-    linked.runtime.follow_link();
-}
-
-fn pairing_resets() -> Vec<(String, String)> {
-    FakeTable::with(|state| state.settings.iter().map(|call| (call.path.clone(), call.expression.clone())).collect())
-}
-
-#[test]
-fn pairing_is_allowed_when_the_setting_turns_on_while_a_request_waits() {
-    let linked = Linked::new();
-    let asking = ask_pairing(&linked.runtime);
-
-    turn_pairing_on(&linked);
-
-    assert!(asking.join().unwrap());
-}
-
-#[test]
-fn the_setting_is_turned_off_after_the_answer() {
-    let linked = Linked::new();
-    let asking = ask_pairing(&linked.runtime);
-
-    turn_pairing_on(&linked);
-
-    assert!(asking.join().unwrap());
-    assert_eq!(pairing_resets(), vec![("mcp.allow_pairing".to_string(), "false".to_string())]);
-    assert!(!linked.runtime.pairing_waiting());
-}
-
-#[test]
-fn the_setting_turned_on_with_no_request_is_turned_off_and_allows_nothing() {
-    let linked = Linked::new();
-
-    turn_pairing_on(&linked);
-
-    assert_eq!(pairing_resets(), vec![("mcp.allow_pairing".to_string(), "false".to_string())]);
-    let asking = ask_pairing(&linked.runtime);
-    linked.runtime.follow_link();
-    std::thread::sleep(Duration::from_millis(50));
-    assert!(!asking.is_finished(), "an earlier switch answered a later question");
-    linked.runtime.detach();
-    assert!(!asking.join().unwrap());
-}
-
-#[test]
-fn the_setting_can_allow_a_second_request_after_the_first() {
-    let linked = Linked::new();
-    let first = ask_pairing(&linked.runtime);
-    turn_pairing_on(&linked);
-    assert!(first.join().unwrap());
-
-    FakeTable::set_config("");
-    FakeTable::push_event(ModEvent::SettingsChanged { paths: 1 });
-    linked.runtime.follow_link();
-    let second = ask_pairing(&linked.runtime);
-    turn_pairing_on(&linked);
-
-    assert!(second.join().unwrap());
-}
-
-#[test]
-fn a_switch_left_on_does_not_allow_the_next_request() {
-    let linked = Linked::new();
-    // no request waits: the switch is reset, and the fake manager keeps the value on, as when the reset is lost
-    turn_pairing_on(&linked);
-    assert_eq!(pairing_resets().len(), 1);
-    let asking = ask_pairing(&linked.runtime);
-
-    FakeTable::push_event(ModEvent::SettingsChanged { paths: 1 });
-    linked.runtime.follow_link();
-    std::thread::sleep(Duration::from_millis(50));
-
-    assert!(!asking.is_finished(), "a switch that was already on allowed a later request");
-    linked.runtime.detach();
-    assert!(!asking.join().unwrap());
-}
-
 #[test]
 fn no_menu_tile_is_registered() {
     let linked = Linked::new();
-    let asking = ask_pairing(&linked.runtime);
 
     for _ in 0..3 {
         linked.runtime.follow_link();
     }
 
     assert!(FakeTable::with(|state| state.menu_entries.is_empty()));
-    linked.runtime.detach();
-    assert!(!asking.join().unwrap());
 }
 
 const COMMAND_RUN: &str = "name = \"tp\"\n\nstep \"command\" {\n  text = \"/tp @s 481.5 81 408.5 90 0\"\n}\n\nstep \"wait\" {\n  for = \"5s\"\n}\n";
@@ -665,4 +544,86 @@ fn a_code_that_is_no_failure_leaves_the_join_running() {
     harness.frame(&RunHarness::title());
 
     assert_eq!(harness.port().status().state, RunState::Running);
+}
+
+// a runtime with no manager link, and the fake loader whose registry holds the fake hub table
+fn hub_runtime(game: &FakeGame) -> HeadlessRuntime {
+    let runtime = runtime();
+    runtime.enable(None, true);
+    assert!(FakeHubTable::provide(&game.ctx()).is_ok());
+    runtime
+}
+
+#[test]
+fn the_tools_join_the_hub_at_its_provider_ready_and_leave_at_its_gone() {
+    let game = FakeGame::new();
+    let runtime = hub_runtime(&game);
+    let registry = game.ctx().registry();
+
+    runtime.provider_ready("alaydriem.other", &registry);
+    assert!(!runtime.hub_registered());
+
+    runtime.provider_ready(AmmHubTable::NAME, &registry);
+    assert!(runtime.hub_registered());
+    assert_eq!(FakeHubTable::held(), 20);
+
+    runtime.provider_gone("alaydriem.other");
+    assert!(runtime.hub_registered());
+
+    runtime.provider_gone(AmmHubTable::NAME);
+    assert!(!runtime.hub_registered());
+    assert!(!FakeHubTable::calls().contains(&"close"));
+}
+
+#[test]
+fn a_hub_table_there_before_enable_gets_the_tools_at_connect() {
+    let game = FakeGame::new();
+    let runtime = hub_runtime(&game);
+
+    runtime.connect_hub(&game.ctx().registry());
+    runtime.provider_ready(AmmHubTable::NAME, &game.ctx().registry());
+
+    assert!(runtime.hub_registered());
+    assert_eq!(FakeHubTable::calls().iter().filter(|call| **call == "open").count(), 1);
+}
+
+#[test]
+fn disable_closes_after_inbox_and_desk() {
+    let game = FakeGame::new();
+    let runtime = runtime();
+    runtime.enable(None, true);
+    let port = runtime.local_port(Duration::from_millis(300));
+    assert!(OrderedHubTable::provide(&game.ctx(), port).is_ok());
+    runtime.connect_hub(&game.ctx().registry());
+    assert!(runtime.hub_registered());
+    assert_eq!(OrderedHubTable::inbox_was_closed(), None);
+
+    runtime.detach();
+
+    assert_eq!(OrderedHubTable::inbox_was_closed(), Some(true));
+    assert!(!runtime.hub_registered());
+    assert_eq!(FakeHubTable::held(), 0);
+}
+
+#[test]
+fn waiting_call_fails_fast_on_disable() {
+    let game = FakeGame::new();
+    let runtime = hub_runtime(&game);
+    runtime.connect_hub(&game.ctx().registry());
+    let port = runtime.local_port(RunHarness::WAIT);
+    let file = RunHarness::file(RunHarness::WALK);
+    let asking = std::thread::spawn(move || port.run_control_file(file));
+    let deadline = Instant::now() + RunHarness::WAIT;
+    while runtime.queued() < 1 {
+        assert!(Instant::now() < deadline, "the command did not reach the queue");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let started = Instant::now();
+
+    runtime.detach();
+
+    let result = asking.join().unwrap();
+    assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+    assert!(matches!(result, Err(PortError::Refused(_))), "{result:?}");
+    assert_eq!(FakeHubTable::held(), 0);
 }

@@ -11,11 +11,11 @@ use headless_input_core::structs::Capabilities;
 use crate::services::{HeadlessDescriptor, HeadlessLink, HeadlessListeners, HeadlessRuntime};
 use crate::types::RuntimeFolders;
 
-// what the enabled mod owns. `disable` takes it, which drops the listeners, then ends the run, stops the hub and
+// what the enabled mod owns. `disable` takes it, which drops the listeners, then ends the run and
 // closes the link
 static RUNNING: Mutex<Option<HeadlessListeners>> = Mutex::new(None);
 
-// the AMML entry point: enable makes the runtime, starts the manager link, the listeners and the MCP side; disable
+// the AMML entry point: enable makes the runtime, starts the manager link, the listeners; disable
 // removes them
 pub struct HeadlessMod;
 
@@ -105,7 +105,6 @@ impl AmmlMod for HeadlessMod {
         let listeners = HeadlessListeners::start(ctx, Arc::clone(&runtime)).inspect_err(|error| {
             log.error("headless-input off", &[("error", &format!("{error:?}"))]);
         })?;
-        runtime.start_services();
         *RUNNING.lock().unwrap_or_else(PoisonError::into_inner) = Some(listeners);
         Ok(())
     }
