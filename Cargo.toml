@@ -11,11 +11,11 @@ license = "BSD-3-Clause"
 publish = false
 
 [workspace.dependencies]
-# The mod manager SDK from the local checkout, AMML at release tag 26.70.1
-amm-client = { path = "../modmanager/crates/amm-client", default-features = false }
-amm-abi = { path = "../modmanager/crates/amm-abi" }
-amm-core = { path = "../modmanager/crates/amm-core" }
-amml-api = { git = "https://github.com/Alaydriem/amml.git", tag = "26.70.1" }
+# The mod manager SDK and AMML at release tag 26.70.3 (the mod manager takes amml from the same tag)
+amm-client = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.70.3", default-features = false }
+amm-abi = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.70.3" }
+amm-core = { git = "https://github.com/Alaydriem/amml-modmanager.git", tag = "26.70.3" }
+amml-api = { git = "https://github.com/Alaydriem/amml.git", tag = "26.70.3" }
 curia = "=0.2.2"
 hcl-rs = "=0.19.8"
 serde = { version = "1.0.229", features = ["derive"] }
