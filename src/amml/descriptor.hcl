@@ -1,7 +1,7 @@
 namespace    = "alaydriem"
 name         = "headless-input"
 display_name = "Headless Input"
-version      = "26.63.8"
+version      = "26.70.0"
 author       = "Alaydriem"
 config_path  = "config.hcl"
 
